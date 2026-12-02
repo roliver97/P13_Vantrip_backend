@@ -5,18 +5,15 @@ const User = require('../models/User')
 
 const createBooking = async (req, res, next) => {
   try {
-    if (req.body.totalPrice)
-      return next(
-        setError(403, 'You are not authorized to modify the price! 🫷🏼')
-      )
+    const { camperId, name, email, phone, startDate, endDate } = req.body
 
-    const camper = await Camper.findById(req.body.camper)
+    const camper = await Camper.findById(camperId)
     if (!camper) {
       return next(setError(404, 'Camper not found 🔍'))
     }
     const currentDate = new Date()
-    const start = new Date(req.body.startDate)
-    const end = new Date(req.body.endDate)
+    const start = new Date(startDate)
+    const end = new Date(endDate)
 
     if (start < currentDate)
       return next(setError(400, 'You cannot book on the past! ⏳'))
@@ -25,7 +22,7 @@ const createBooking = async (req, res, next) => {
 
     // Checking existing reservations
     const conflictingBooking = await Booking.findOne({
-      camper: req.body.camper,
+      camper: camperId,
       status: { $ne: 'cancelled' },
       startDate: { $lt: end }, // $lt === less than
       endDate: { $gt: start } // $gt === greater than
@@ -41,24 +38,35 @@ const createBooking = async (req, res, next) => {
     const bookingTime = Math.abs(end - start)
     const bookingCompleteDays = Math.ceil(bookingTime / (1000 * 60 * 60 * 24))
 
-    const seasonalPricePerDay = camper.seasonalPricing?.seasonalPricePerDay
-    const entitlementToWeeklyDiscount = bookingCompleteDays >= 7
-    const discountRate = camper.weeklyDiscount / 100
+    const matchedSeason = Array.isArray(camper.seasonalPricing)
+      ? camper.seasonalPricing.find(
+          (season) =>
+            start >= new Date(season.startDate) &&
+            end <= new Date(season.endDate)
+        )
+      : null
 
-    const basePrice = seasonalPricePerDay || camper.defaultPricePerDay
+    const basePrice =
+      matchedSeason?.seasonalPricePerDay ?? camper.defaultPricePerDay
     const baseStayPrice = bookingCompleteDays * basePrice
 
+    const entitlementToWeeklyDiscount =
+      bookingCompleteDays >= 7 && (camper.weeklyDiscount ?? 0) > 0
+
     const discountAmount = entitlementToWeeklyDiscount
-      ? baseStayPrice * discountRate
+      ? (baseStayPrice * camper.weeklyDiscount) / 100
       : 0
-    const totalPrice = baseStayPrice - discountAmount + camper.cleaningFee
+    const totalPrice =
+      baseStayPrice - discountAmount + (camper.cleaningFee ?? 0)
 
     const newBooking = new Booking({
-      user: req.user._id,
-      camper: req.body.camper,
-      startDate: req.body.startDate,
-      endDate: req.body.endDate,
-      totalPrice: totalPrice,
+      camper: camperId,
+      name,
+      email,
+      phone,
+      startDate,
+      endDate,
+      totalPrice,
       status: 'pending'
     })
 
@@ -87,7 +95,7 @@ const getBookings = async (req, res, next) => {
 const getBooking = async (req, res, next) => {
   try {
     const { id } = req.params
-    const booking = await Booking.findById(id).populate('user camper') // In this case, 'populate(user)' only makes sense if the request is performed by an admin.
+    const booking = await Booking.findById(id).populate('camper')
 
     if (!booking) return next(setError(404, 'Booking not found 🔍'))
 
