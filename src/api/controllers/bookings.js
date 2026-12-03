@@ -1,7 +1,6 @@
 const setError = require('../../utils/setError')
 const Booking = require('../models/Booking')
 const Camper = require('../models/Camper')
-const User = require('../models/User')
 
 const createBooking = async (req, res, next) => {
   try {
@@ -125,4 +124,33 @@ const cancelBooking = async (req, res, next) => {
   }
 }
 
-module.exports = { createBooking, getBooking, getBookings, cancelBooking }
+const getCamperUnavailableDates = async (req, res, next) => {
+  try {
+    const { camperId } = req.params
+
+    const camper = await Camper.findById(camperId)
+    if (!camper) {
+      return next(setError(404, 'Camper not found 🔍'))
+    }
+
+    const bookings = await Booking.find({
+      camper: camperId,
+      status: { $ne: 'cancelled' }
+    }).select('startDate endDate -_id')
+
+    return res.status(200).json({
+      message: '✅ Unavailable dates retrieved successfully',
+      unavailableDates: bookings
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+module.exports = {
+  createBooking,
+  getBooking,
+  getBookings,
+  cancelBooking,
+  getCamperUnavailableDates
+}
