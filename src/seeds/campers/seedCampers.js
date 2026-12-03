@@ -38,6 +38,7 @@ const seedCampers = async (usersMap) => {
         description: rawCamper.description || '',
         images: imagesArray,
         location: rawCamper.location,
+        province: rawCamper.province,
         available: rawCamper.available
           ? rawCamper.available.toUpperCase() === 'TRUE'
           : true

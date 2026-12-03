@@ -42,6 +42,7 @@ const camperSchema = new mongoose.Schema(
       ]
     },
     location: { type: String, required: true },
+    province: { type: String, required: true, trim: true },
     available: { type: Boolean, default: true } // e.g.: active / discontinued / in the workshop... not applicable to conflicts between bookings
   },
   { timestamps: true, collection: 'campers' }

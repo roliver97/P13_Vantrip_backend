@@ -3,11 +3,12 @@ const User = require('../models/User')
 const setError = require('../../utils/setError')
 const Booking = require('../models/Booking')
 const { deleteFile } = require('../../utils/deleteFile')
+const { getProvinceFromCity } = require('../../utils/getProvinceFromCity')
 
 const createCamper = async (req, res, next) => {
   try {
     const userId = req.user._id
-    const { title } = req.body
+    const { title, location, province } = req.body
 
     const existingCamper = await Camper.findOne({
       owner: userId,
@@ -22,6 +23,10 @@ const createCamper = async (req, res, next) => {
 
     const newCamper = new Camper(req.body)
     newCamper.owner = userId
+
+    if (!province && location) {
+      newCamper.province = await getProvinceFromCity(location)
+    }
 
     if (req.files?.length > 0) {
       if (req.files?.length > 8)
@@ -83,6 +88,7 @@ const getCampers = async (req, res, next) => {
             { brand: regexWord },
             { modelName: regexWord },
             { location: regexWord },
+            { province: regexWord },
             { description: regexWord },
             { owner: { $in: userIds } }
           ]
@@ -94,7 +100,13 @@ const getCampers = async (req, res, next) => {
       // Subsequently, when we use the MongoDB method (`Camper.find(queryConditions)`), MongoDB will interpret the `$and` key as a condition: ALL conditions (`searchConditions`) must be met.
     }
 
-    if (location) queryConditions.location = new RegExp(location, 'i')
+    if (location) {
+      const locationRegex = new RegExp(location, 'i')
+      queryConditions.$or = [
+        { location: locationRegex },
+        { province: locationRegex }
+      ]
+    }
     if (capacity) queryConditions.capacity = { $gte: Number(capacity) }
     if (startDate && endDate) {
       const conflictingBookings = await Booking.find({
@@ -185,6 +197,7 @@ const updateCamper = async (req, res, next) => {
       capacity,
       description,
       location,
+      province,
       available
     } = req.body
 
@@ -193,7 +206,14 @@ const updateCamper = async (req, res, next) => {
     if (modelName) camperToUpdate.modelName = modelName.trim()
     if (description !== undefined)
       camperToUpdate.description = description.trim()
-    if (location) camperToUpdate.location = location.trim()
+    if (location) {
+      camperToUpdate.location = location.trim()
+      camperToUpdate.province = province
+        ? province.trim()
+        : await getProvinceFromCity(location)
+    } else if (province) {
+      camperToUpdate.province = province.trim()
+    }
 
     if (defaultPricePerDay !== undefined)
       camperToUpdate.defaultPricePerDay = Number(defaultPricePerDay)

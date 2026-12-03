@@ -24,6 +24,9 @@ const seedBookings = async (usersMap, campersMap) => {
       bookingsToInsert.push({
         user: renterUser._id,
         camper: bookedCamper._id,
+        name: rawBooking.name?.trim(),
+        email: rawBooking.email?.trim(),
+        phone: rawBooking.phone?.trim(),
         startDate: new Date(rawBooking.startDate),
         endDate: new Date(rawBooking.endDate),
         totalPrice: Number(rawBooking.totalPrice),
