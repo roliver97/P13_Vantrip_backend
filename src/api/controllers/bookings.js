@@ -11,8 +11,11 @@ const createBooking = async (req, res, next) => {
       return next(setError(404, 'Camper not found 🔍'))
     }
     const currentDate = new Date()
+    currentDate.setHours(0, 0, 0, 0)
     const start = new Date(startDate)
+    start.setHours(0, 0, 0, 0)
     const end = new Date(endDate)
+    end.setHours(0, 0, 0, 0)
 
     if (start < currentDate)
       return next(setError(400, 'You cannot book on the past! ⏳'))
@@ -23,8 +26,8 @@ const createBooking = async (req, res, next) => {
     const conflictingBooking = await Booking.findOne({
       camper: camperId,
       status: { $ne: 'cancelled' },
-      startDate: { $lt: end }, // $lt === less than
-      endDate: { $gt: start } // $gt === greater than
+      startDate: { $lte: end }, // $lt === less or equal than
+      endDate: { $gte: start } // $gt === greater or equal than
     })
 
     if (conflictingBooking) {
