@@ -49,7 +49,16 @@ const getUser = async (req, res, next) => {
   const { id } = req.params
 
   try {
-    const user = await User.findById(id).populate('favorites postedCampers')
+    const user = await User.findById(id)
+      .populate({
+        path: 'favorites',
+        populate: {
+          path: 'owner',
+          select: 'avatar firstName lastName username'
+        }
+      })
+      .populate('postedCampers')
+
     if (!user) {
       return next(setError(404, 'User not found 🔍'))
     }
@@ -102,6 +111,14 @@ const login = async (req, res, next) => {
 const getMe = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id)
+      .populate({
+        path: 'favorites',
+        populate: {
+          path: 'owner',
+          select: 'avatar firstName lastName username'
+        }
+      })
+      .populate('postedCampers')
 
     if (!user) {
       return next(setError(404, 'User not found🔍'))
@@ -293,7 +310,13 @@ const toggleFavorites = async (req, res, next) => {
 
     const updatedUser = await User.findByIdAndUpdate(userId, updateOperator, {
       returnDocument: 'after'
-    }).populate('favorites')
+    }).populate({
+      path: 'favorites',
+      populate: {
+        path: 'owner',
+        select: 'avatar firstName lastName username'
+      }
+    })
 
     return res.status(200).json({
       message: isAlreadyFavorite
