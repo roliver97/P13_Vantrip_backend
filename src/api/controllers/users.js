@@ -288,15 +288,17 @@ const toggleFavorites = async (req, res, next) => {
     )
 
     const updateOperator = isAlreadyFavorite
-      ? { pull: { favorites: camperId } }
+      ? { $pull: { favorites: camperId } }
       : { $addToSet: { favorites: camperId } }
 
     const updatedUser = await User.findByIdAndUpdate(userId, updateOperator, {
-      new: true
+      returnDocument: 'after'
     }).populate('favorites')
 
     return res.status(200).json({
-      message: isFavorite ? 'Removed from favorites' : 'Added to favorites',
+      message: isAlreadyFavorite
+        ? 'Removed from favorites'
+        : 'Added to favorites',
       favorites: updatedUser.favorites
     })
   } catch (error) {
