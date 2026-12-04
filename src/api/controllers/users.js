@@ -273,6 +273,37 @@ const changeRole = async (req, res, next) => {
   }
 }
 
+const toggleFavorites = async (req, res, next) => {
+  try {
+    const { camperId } = req.params
+    const userId = req.user._id
+
+    const user = await User.findById(userId)
+    if (!user) {
+      return next(setError(404, 'User not found 🔍'))
+    }
+
+    const isAlreadyFavorite = user.favorites.some(
+      (favCamperId) => favCamperId.toString() === camperId
+    )
+
+    const updateOperator = isAlreadyFavorite
+      ? { pull: { favorites: camperId } }
+      : { $addToSet: { favorites: camperId } }
+
+    const updatedUser = await User.findByIdAndUpdate(userId, updateOperator, {
+      new: true
+    }).populate('favorites')
+
+    return res.status(200).json({
+      message: isFavorite ? 'Removed from favorites' : 'Added to favorites',
+      favorites: updatedUser.favorites
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
 module.exports = {
   register,
   getUser,
@@ -282,5 +313,6 @@ module.exports = {
   deleteUser,
   updateUser,
   updatePassword,
-  changeRole
+  changeRole,
+  toggleFavorites
 }

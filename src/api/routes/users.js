@@ -20,6 +20,9 @@ usersRouter.get('/', [isAuth, isAdmin], getUsers)
 usersRouter.get('/me', [isAuth], getMe) //? To check/verify my session
 usersRouter.patch('/update-password', [isAuth], updatePassword)
 
+//PREFIXED ROUTES
+usersRouter.patch('/favorites/:camperId', [isAuth], toggleFavorite)
+
 //DYNAMIC ROUTES
 usersRouter.get('/:id', getUser)
 usersRouter.delete('/:id', [isAuth, isSelfOrAdmin], deleteUser)
