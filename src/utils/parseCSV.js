@@ -16,10 +16,16 @@ const parseCSV = (filePath) => {
     delimiter = '\t' // Add versatility to support Excel pasted data (\t)
   else if (headerLine.includes(';')) delimiter = ';' // To support CSVs (;)
 
-  const headers = headerLine.split(delimiter).map((head) => head.trim())
+  const splitRegex = new RegExp(`${delimiter}(?=(?:(?:[^"]*"){2})*[^"]*$)`) // to exclude from the rule if it is enclosed in double quotation marks
+
+  const headers = headerLine
+    .split(splitRegex)
+    .map((head) => head.replace(/^"|"$/g, '').trim()) // to save to the database without ""
 
   const data = lines.slice(1).map((line) => {
-    const values = line.split(delimiter).map((val) => val.trim())
+    const values = line
+      .split(splitRegex)
+      .map((val) => val.replace(/^"|"$/g, '').trim())
     const rowObject = {}
 
     headers.forEach((header, index) => {
