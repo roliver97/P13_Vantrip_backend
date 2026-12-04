@@ -9,7 +9,8 @@ const {
   deleteUser,
   updateUser,
   updatePassword,
-  changeRole
+  changeRole,
+  toggleFavorites
 } = require('../controllers/users')
 const { isAuth, isAdmin, isSelfOrAdmin } = require('../../middlewares/auth')
 
@@ -21,7 +22,7 @@ usersRouter.get('/me', [isAuth], getMe) //? To check/verify my session
 usersRouter.patch('/update-password', [isAuth], updatePassword)
 
 //PREFIXED ROUTES
-usersRouter.patch('/favorites/:camperId', [isAuth], toggleFavorite)
+usersRouter.patch('/favorites/:camperId', [isAuth], toggleFavorites)
 
 //DYNAMIC ROUTES
 usersRouter.get('/:id', getUser)
