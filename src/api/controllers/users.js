@@ -205,7 +205,9 @@ const updateUser = async (req, res, next) => {
       if (!isCloudinary && nameChanged) {
         const fName = req.body.firstName || userToUpdate.firstName
         const lName = req.body.lastName || userToUpdate.lastName
-        userToUpdate.avatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(fName + '+' + lName)}&background=random`
+        userToUpdate.avatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+          `${fName} ${lName}`
+        )}&background=random`
       }
     }
 
