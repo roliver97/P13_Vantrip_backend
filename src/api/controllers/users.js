@@ -227,15 +227,15 @@ const updateUser = async (req, res, next) => {
 
 const updatePassword = async (req, res, next) => {
   try {
-    const { oldPassword, newPassword } = req.body
+    const { currentPassword, newPassword } = req.body
 
-    if (!oldPassword || !newPassword) {
+    if (!currentPassword || !newPassword) {
       return next(
         setError(400, 'Please provide both current and new password ⚠️')
       )
     }
 
-    if (oldPassword === newPassword) {
+    if (currentPassword === newPassword) {
       return next(
         setError(400, 'The new password must be different from the old one 🫷🏼')
       )
@@ -248,7 +248,7 @@ const updatePassword = async (req, res, next) => {
       return next(setError(404, 'User Not Found 🔍'))
     }
 
-    const isMatch = await bcrypt.compare(oldPassword, currentUser.password)
+    const isMatch = await bcrypt.compare(currentPassword, currentUser.password)
     if (!isMatch) {
       return next(setError(400, 'The current password is not correct ❌'))
     }

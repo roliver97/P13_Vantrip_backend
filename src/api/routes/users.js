@@ -19,7 +19,7 @@ usersRouter.post('/register', uploadFile.single('avatar'), register) //? `.singl
 usersRouter.post('/login', login)
 usersRouter.get('/', [isAuth, isAdmin], getUsers)
 usersRouter.get('/me', [isAuth], getMe) //? To check/verify my session
-usersRouter.patch('/update-password', [isAuth], updatePassword)
+usersRouter.patch('/password', [isAuth], updatePassword)
 
 //PREFIXED ROUTES
 usersRouter.patch('/favorites/:camperId', [isAuth], toggleFavorites)
