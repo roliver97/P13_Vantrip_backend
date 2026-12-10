@@ -211,9 +211,19 @@ const updateUser = async (req, res, next) => {
       }
     }
 
-    const userUpdated = await userToUpdate.save() //
+    await userToUpdate.save()
 
-    const userResponse = userUpdated.toObject()
+    const populatedUser = await User.findById(userToUpdate._id)
+      .populate({
+        path: 'favorites',
+        populate: {
+          path: 'owner',
+          select: 'avatar firstName lastName username'
+        }
+      })
+      .populate('postedCampers')
+
+    const userResponse = populatedUser.toObject()
     delete userResponse.password
 
     return res.status(200).json({

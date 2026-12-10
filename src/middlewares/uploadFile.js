@@ -1,6 +1,7 @@
 const multer = require('multer')
 const cloudinary = require('cloudinary').v2
 const { CloudinaryStorage } = require('multer-storage-cloudinary')
+const setError = require('../utils/setError')
 
 const storage = new CloudinaryStorage({
   cloudinary: cloudinary,
@@ -29,7 +30,7 @@ const fileFilter = (req, file, cb) => {
   ) {
     cb(null, true) // ✅ "Ok Multer, upload this picture!"
   } else {
-    cb(new Error('Invalid format. Only JPG, PNG, or WEBP allowed'), false) // ❌
+    cb(setError(400, 'Invalid format. Only JPG, PNG, or WEBP allowed'), false) // ❌
   }
 }
 
