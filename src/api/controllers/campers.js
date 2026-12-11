@@ -8,13 +8,79 @@ const { getProvinceFromCity } = require('../../utils/getProvinceFromCity')
 const createCamper = async (req, res, next) => {
   try {
     const userId = req.user._id
-    const { title, location, province } = req.body
+    const {
+      title,
+      brand,
+      modelName,
+      defaultPricePerDay,
+      capacity,
+      location,
+      description,
+      seasonalPricing
+    } = req.body
+
+    if (
+      !title?.trim() ||
+      !brand?.trim() ||
+      !modelName?.trim() ||
+      !location?.trim() ||
+      !description?.trim()
+    ) {
+      return next(
+        setError(
+          400,
+          'Title, brand, model, location and description are required fields.'
+        )
+      )
+    }
+
+    if (seasonalPricing) {
+      try {
+        newCamper.seasonalPricing =
+          typeof seasonalPricing === 'string'
+            ? JSON.parse(rseasonalPricing)
+            : seasonalPricing
+      } catch (error) {
+        return next(setError(400, 'Invalid format for seasonalPricing ⚠️'))
+      }
+    }
+
+    const parsedPrice = Number(defaultPricePerDay)
+    if (
+      defaultPricePerDay === undefined ||
+      defaultPricePerDay === '' ||
+      Number.isNaN(parsedPrice) ||
+      parsedPrice <= 0
+    ) {
+      return next(
+        setError(
+          400,
+          'defaultPricePerDay must be a valid number greater than 0.'
+        )
+      )
+    }
+
+    const parsedCapacity = Number(capacity)
+    if (
+      capacity === undefined ||
+      capacity === '' ||
+      Number.isNaN(parsedCapacity) ||
+      parsedCapacity <= 0
+    ) {
+      return next(
+        setError(400, 'capacity must be a valid number greater than 0.')
+      )
+    }
+
+    const wordCount = description.trim().split(/\s+/).length
+    if (wordCount < 10) {
+      return next(setError(400, 'Description must have at least 10 words.'))
+    }
 
     const existingCamper = await Camper.findOne({
       owner: userId,
       title: title?.trim()
     })
-
     if (existingCamper) {
       return next(
         setError(409, 'You already have a camper posted with this title.')
@@ -24,9 +90,7 @@ const createCamper = async (req, res, next) => {
     const newCamper = new Camper(req.body)
     newCamper.owner = userId
 
-    if (!province && location) {
-      newCamper.province = await getProvinceFromCity(location)
-    }
+    newCamper.province = await getProvinceFromCity(location)
 
     if (req.files?.length > 0) {
       if (req.files?.length > 8)
