@@ -29,7 +29,7 @@ const createCamper = async (req, res, next) => {
       return next(
         setError(
           400,
-          'Title, brand, model, location and description are required fields.'
+          'Title, brand, model, location, capacity and description are required fields.'
         )
       )
     }

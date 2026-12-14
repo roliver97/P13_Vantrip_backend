@@ -22,7 +22,7 @@ const camperSchema = new mongoose.Schema(
       }
     ],
     capacity: { type: Number, required: true, min: 1 },
-    description: { type: String, default: '' },
+    description: { type: String, required: true, trim: true },
     images: {
       type: [String],
       required: [true, 'Images are required'],
