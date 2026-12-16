@@ -43,6 +43,10 @@ const camperSchema = new mongoose.Schema(
     },
     location: { type: String, required: true },
     province: { type: String, trim: true },
+    coordinates: {
+      type: [Number], // [longitude, latitude] -> ex. [3.1333, 42.1258]
+      default: undefined
+    },
     available: { type: Boolean, default: true } // e.g.: active / discontinued / in the workshop... not applicable to conflicts between bookings
   },
   { timestamps: true, collection: 'campers' }

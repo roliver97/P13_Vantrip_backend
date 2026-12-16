@@ -3,7 +3,7 @@ const User = require('../models/User')
 const setError = require('../../utils/setError')
 const Booking = require('../models/Booking')
 const { deleteFile } = require('../../utils/deleteFile')
-const { getProvinceFromCity } = require('../../utils/getProvinceFromCity')
+const { resolveLocationFields } = require('../../utils/resolveLocationFields')
 
 const createCamper = async (req, res, next) => {
   try {
@@ -15,6 +15,8 @@ const createCamper = async (req, res, next) => {
       defaultPricePerDay,
       capacity,
       location,
+      province,
+      coordinates,
       description,
       seasonalPricing
     } = req.body
@@ -24,12 +26,13 @@ const createCamper = async (req, res, next) => {
       !brand?.trim() ||
       !modelName?.trim() ||
       !location?.trim() ||
-      !description?.trim()
+      !description?.trim() ||
+      !defaultPricePerDay
     ) {
       return next(
         setError(
           400,
-          'Title, brand, model, location, capacity and description are required fields.'
+          'Title, brand, model, location, price, capacity and description are required fields.'
         )
       )
     }
@@ -88,13 +91,25 @@ const createCamper = async (req, res, next) => {
       )
     }
 
+    let resolvedLocation
+    try {
+      resolvedLocation = await resolveLocationFields({
+        location,
+        province,
+        coordinates
+      })
+    } catch (error) {
+      return next(setError(400, error.message))
+    }
+
     const newCamper = new Camper({
       ...req.body,
+      owner: userId,
+      location: resolvedLocation.location,
+      province: resolvedLocation.province,
+      coordinates: resolvedLocation.coordinates,
       seasonalPricing: parsedSeasonalPricing
     })
-    newCamper.owner = userId
-
-    newCamper.province = await getProvinceFromCity(location)
 
     if (req.files?.length > 0) {
       if (req.files?.length > 8)
@@ -266,6 +281,7 @@ const updateCamper = async (req, res, next) => {
       description,
       location,
       province,
+      coordinates,
       available
     } = req.body
 
@@ -274,15 +290,6 @@ const updateCamper = async (req, res, next) => {
     if (modelName) camperToUpdate.modelName = modelName.trim()
     if (description !== undefined)
       camperToUpdate.description = description.trim()
-    if (location) {
-      camperToUpdate.location = location.trim()
-      camperToUpdate.province = province
-        ? province.trim()
-        : await getProvinceFromCity(location)
-    } else if (province) {
-      camperToUpdate.province = province.trim()
-    }
-
     if (defaultPricePerDay !== undefined)
       camperToUpdate.defaultPricePerDay = Number(defaultPricePerDay)
     if (cleaningFee !== undefined)
@@ -290,8 +297,23 @@ const updateCamper = async (req, res, next) => {
     if (weeklyDiscount !== undefined)
       camperToUpdate.weeklyDiscount = Number(weeklyDiscount)
     if (capacity !== undefined) camperToUpdate.capacity = Number(capacity)
-
     if (available !== undefined) camperToUpdate.available = Boolean(available)
+    if (location) {
+      let resolvedLocation
+      try {
+        resolvedLocation = await resolveLocationFields({
+          location,
+          province,
+          coordinates
+        })
+
+        camperToUpdate.location = resolvedLocation.location
+        camperToUpdate.province = resolvedLocation.province
+        camperToUpdate.coordinates = resolvedLocation.coordinates
+      } catch (error) {
+        return next(setError(400, error.message))
+      }
+    }
 
     if (seasonalPricing) {
       // In the frontend, the native browser FormData API only accepts binary files or plain text (strings), forcing us to send arrays/objects serialized with JSON.stringify(). Multer parses these fields on the backend as raw strings rather than JavaScript objects. That would break the fields of the model that are arrays or objects, like seasonalPricing.
