@@ -34,11 +34,12 @@ const createCamper = async (req, res, next) => {
       )
     }
 
+    let parsedSeasonalPricing = []
     if (seasonalPricing) {
       try {
-        newCamper.seasonalPricing =
+        parsedSeasonalPricing =
           typeof seasonalPricing === 'string'
-            ? JSON.parse(rseasonalPricing)
+            ? JSON.parse(seasonalPricing)
             : seasonalPricing
       } catch (error) {
         return next(setError(400, 'Invalid format for seasonalPricing ⚠️'))
@@ -87,7 +88,10 @@ const createCamper = async (req, res, next) => {
       )
     }
 
-    const newCamper = new Camper(req.body)
+    const newCamper = new Camper({
+      ...req.body,
+      seasonalPricing: parsedSeasonalPricing
+    })
     newCamper.owner = userId
 
     newCamper.province = await getProvinceFromCity(location)
