@@ -1,6 +1,8 @@
 const path = require('path')
 const parseCSV = require('../../utils/parseCSV')
 const Camper = require('../../api/models/Camper')
+const getCsvCoordinates = require('../../utils/getCsvCoordinates')
+const { resolveLocationFields } = require('../../utils/resolveLocationFields')
 
 const seedCampers = async (usersMap) => {
   try {
@@ -26,6 +28,43 @@ const seedCampers = async (usersMap) => {
             .filter(Boolean) // Only keep actual images, filtering out empty fields (falsy values)
         : []
 
+      const csvCoordinates = getCsvCoordinates(rawCamper)
+
+      let resolvedLocation = {}
+
+      try {
+        const geocoded = await resolveLocationFields({
+          location: rawCamper.location,
+          province: rawCamper.province,
+          coordinates: csvCoordinates
+        })
+
+        if (
+          !Array.isArray(geocoded.coordinates) ||
+          geocoded.coordinates.length !== 2
+        ) {
+          throw new Error(
+            'Geocoding did not return valid [lon, lat] coordinates'
+          )
+        }
+
+        resolvedLocation = {
+          location: geocoded.location || rawCamper.location?.trim(),
+          province: geocoded.province || rawCamper.province?.trim(),
+          coordinates: geocoded.coordinates
+        }
+      } catch (error) {
+        console.warn(
+          `⚠️ Geocoding fallback used for ${rawCamper.camperCode} (${rawCamper.location}): ${error.message}`
+        )
+
+        resolvedLocation = {
+          location: rawCamper.location?.trim(),
+          province: rawCamper.province?.trim(),
+          coordinates: csvCoordinates
+        }
+      }
+
       const newCamper = new Camper({
         title: rawCamper.title,
         brand: rawCamper.brand,
@@ -37,8 +76,9 @@ const seedCampers = async (usersMap) => {
         capacity: Number(rawCamper.capacity),
         description: rawCamper.description || '',
         images: imagesArray,
-        location: rawCamper.location,
-        province: rawCamper.province,
+        location: resolvedLocation.location,
+        province: resolvedLocation.province,
+        coordinates: resolvedLocation.coordinates,
         available: rawCamper.available
           ? rawCamper.available.toUpperCase() === 'TRUE'
           : true

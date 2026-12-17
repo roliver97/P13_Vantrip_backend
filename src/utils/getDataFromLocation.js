@@ -1,8 +1,12 @@
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 const getDataFromLocation = async (city) => {
   const trimmedCity = city?.trim() || ''
   if (!trimmedCity) {
     throw new Error('Location is required')
   }
+
+  await wait(1100) // Avoid Nominatim service errors (min 1 second between requests)
 
   const url = `https://nominatim.openstreetmap.org/search?city=${encodeURIComponent(
     city.trim()
