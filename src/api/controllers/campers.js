@@ -5,7 +5,7 @@ const Booking = require('../models/Booking')
 const { deleteFile } = require('../../utils/deleteFile')
 const { resolveLocationFields } = require('../../utils/resolveLocationFields')
 
-const OWNER_ALLOWED_STATUSES = ['approved', 'workshop', 'discontinued']
+const OWNER_ALLOWED_STATUSES = ['pending', 'workshop', 'discontinued']
 const ADMIN_ALLOWED_STATUSES = [
   'pending',
   'approved',
@@ -398,7 +398,7 @@ const updateCamper = async (req, res, next) => {
       camperToUpdate.reviewedBy = req.user._id
       camperToUpdate.reviewedAt = new Date()
       camperToUpdate.rejectionReason =
-        status === 'rejected' ? (rejectionReason || '').trim() : ''
+        normalizedStatus === 'rejected' ? (rejectionReason || '').trim() : ''
     }
 
     const updatedCamper = await camperToUpdate.save()
@@ -462,12 +462,9 @@ const moderateCamper = async (req, res, next) => {
       camper.rejectionReason =
         status === 'rejected' ? rejectionReason.trim() : ''
     } else {
-      if (['pending', 'rejected'].includes(camper.status)) {
+      if (camper.status === 'rejected') {
         return next(
-          setError(
-            403,
-            'Cannot change status while camper is pending or rejected.'
-          )
+          setError(403, 'Cannot change status while camper is rejected.')
         )
       }
 
@@ -475,12 +472,24 @@ const moderateCamper = async (req, res, next) => {
         return next(
           setError(
             403,
-            'Owners can only set approved, workshop, or discontinued.'
+            'Owners can only set pending, workshop, or discontinued.'
           )
         )
       }
 
+      if (camper.status === status) {
+        return res.status(200).json({
+          message: `Camper status is already ${status}.`,
+          camper
+        })
+      }
+
       camper.status = status
+      if (status === 'pending') {
+        camper.reviewedBy = null
+        camper.reviewedAt = null
+        camper.rejectionReason = ''
+      }
     }
 
     await camper.save()
