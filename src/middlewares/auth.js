@@ -106,10 +106,29 @@ const isBookingOwnerOrAdmin = async (req, res, next) => {
   }
 }
 
+const optionalAuth = async (req, res, next) => {
+  try {
+    const authorization = req.headers.authorization
+    if (!authorization) return next()
+
+    const token = authorization.split(' ')[1]
+    if (!token) return next()
+
+    const { user_id } = verifyToken(token)
+    const user = await User.findById(user_id)
+
+    if (user) req.user = user
+    return next()
+  } catch (error) {
+    return next() //next() with no argument === "everything is fine (or just ignore this); move on to the next middleware or standard controller."
+  }
+}
+
 module.exports = {
   isAuth,
   isAdmin,
   isSelfOrAdmin,
   isCamperOwnerOrAdmin,
-  isBookingOwnerOrAdmin
+  isBookingOwnerOrAdmin,
+  optionalAuth
 }

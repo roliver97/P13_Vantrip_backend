@@ -65,6 +65,19 @@ const seedCampers = async (usersMap) => {
         }
       }
 
+      const ALLOWED_STATUSES = [
+        'pending',
+        'approved',
+        'rejected',
+        'workshop',
+        'discontinued'
+      ]
+
+      const csvStatus = rawCamper.status?.trim().toLowerCase()
+      const resolvedStatus = ALLOWED_STATUSES.includes(csvStatus)
+        ? csvStatus
+        : 'pending'
+
       const newCamper = new Camper({
         title: rawCamper.title,
         brand: rawCamper.brand,
@@ -79,9 +92,7 @@ const seedCampers = async (usersMap) => {
         location: resolvedLocation.location,
         province: resolvedLocation.province,
         coordinates: resolvedLocation.coordinates,
-        available: rawCamper.available
-          ? rawCamper.available.toUpperCase() === 'TRUE'
-          : true
+        status: resolvedStatus
       })
 
       const savedCamper = await newCamper.save()

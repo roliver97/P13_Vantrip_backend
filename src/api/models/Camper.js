@@ -47,10 +47,23 @@ const camperSchema = new mongoose.Schema(
       type: [Number], // [longitude, latitude] -> ex. [3.1333, 42.1258]
       default: undefined
     },
-    available: { type: Boolean, default: true } // e.g.: active / discontinued / in the workshop... not applicable to conflicts between bookings
+    status: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected', 'workshop', 'discontinued'],
+      default: 'pending'
+    }, //  not applicable to conflicts between bookings
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    reviewedAt: { type: Date, default: null },
+    rejectionReason: { type: String, trim: true, default: '' }
   },
   { timestamps: true, collection: 'campers' }
 )
+
+camperSchema.index({ status: 1, createdAt: -1 })
 
 const Camper = mongoose.model('Camper', camperSchema, 'campers')
 module.exports = Camper

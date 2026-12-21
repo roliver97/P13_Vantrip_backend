@@ -5,6 +5,15 @@ const Booking = require('../models/Booking')
 const { deleteFile } = require('../../utils/deleteFile')
 const { resolveLocationFields } = require('../../utils/resolveLocationFields')
 
+const OWNER_ALLOWED_STATUSES = ['approved', 'workshop', 'discontinued']
+const ADMIN_ALLOWED_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+  'workshop',
+  'discontinued'
+]
+
 const createCamper = async (req, res, next) => {
   try {
     const userId = req.user._id
@@ -103,12 +112,27 @@ const createCamper = async (req, res, next) => {
     }
 
     const newCamper = new Camper({
-      ...req.body,
+      title: title.trim(),
+      brand: brand.trim(),
+      modelName: modelName.trim(),
       owner: userId,
+      defaultPricePerDay: parsedPrice,
+      cleaningFee:
+        req.body.cleaningFee !== undefined ? Number(req.body.cleaningFee) : 30,
+      weeklyDiscount:
+        req.body.weeklyDiscount !== undefined
+          ? Number(req.body.weeklyDiscount)
+          : 10,
+      capacity: parsedCapacity,
+      description: description.trim(),
       location: resolvedLocation.location,
       province: resolvedLocation.province,
       coordinates: resolvedLocation.coordinates,
-      seasonalPricing: parsedSeasonalPricing
+      seasonalPricing: parsedSeasonalPricing,
+      status: 'pending',
+      reviewedBy: null,
+      reviewedAt: null,
+      rejectionReason: ''
     })
 
     if (req.files?.length > 0) {
@@ -149,7 +173,8 @@ const getCampers = async (req, res, next) => {
   try {
     // We extract both the search query and the filters that the frontend will add to `req.query` via the URL.
     const { query, location, capacity, startDate, endDate } = req.query
-    let queryConditions = {}
+    const isAdmin = req.user?.role === 'admin'
+    const andConditions = isAdmin ? [] : [{ status: 'approved' }]
 
     if (query) {
       const queryWords = query.trim().split(/\s+/)
@@ -178,19 +203,22 @@ const getCampers = async (req, res, next) => {
         }
       })
 
-      queryConditions.$and = searchConditions
+      andConditions.push({ $and: searchConditions })
       //? We create an object with a key named "$and" and, as its value, the array we just created, "searchConditions".
       // Subsequently, when we use the MongoDB method (`Camper.find(queryConditions)`), MongoDB will interpret the `$and` key as a condition: ALL conditions (`searchConditions`) must be met.
     }
 
     if (location) {
       const locationRegex = new RegExp(location, 'i')
-      queryConditions.$or = [
-        { location: locationRegex },
-        { province: locationRegex }
-      ]
+      andConditions.push({
+        $or: [{ location: locationRegex }, { province: locationRegex }]
+      })
     }
-    if (capacity) queryConditions.capacity = { $gte: Number(capacity) }
+
+    if (capacity) {
+      andConditions.push({ capacity: { $gte: Number(capacity) } })
+    }
+
     if (startDate && endDate) {
       const conflictingBookings = await Booking.find({
         startDate: { $lte: new Date(endDate) },
@@ -198,10 +226,12 @@ const getCampers = async (req, res, next) => {
       }).select('camper')
 
       const busyCamperIds = conflictingBookings.map((booking) => booking.camper)
-
-      queryConditions._id = { $nin: busyCamperIds } // $nin === "not in"
-      // Since the booking schema defines `camper` with the type `mongoose.Schema.Types.ObjectId`, `booking.camper` will return the ID directly, not the entire camper object. It would be different if we used `.populate` within the schema, but that is not the case here.
+      andConditions.push({ _id: { $nin: busyCamperIds } })
     }
+
+    const queryConditions =
+      andConditions.length > 0 ? { $and: andConditions } : {} // $nin === "not in"
+    // Since the booking schema defines `camper` with the type `mongoose.Schema.Types.ObjectId`, `booking.camper` will return the ID directly, not the entire camper object. It would be different if we used `.populate` within the schema, but that is not the case here.
 
     const campers = await Camper.find(queryConditions).populate(
       'owner',
@@ -227,6 +257,14 @@ const getCamper = async (req, res, next) => {
     )
 
     if (!camper) return next(setError(404, 'Camper not found 🔍'))
+
+    const isAdmin = req.user?.role === 'admin'
+    const isOwner =
+      req.user?._id && camper.owner?._id?.toString() === req.user._id.toString()
+
+    if (camper.status !== 'approved' && !isAdmin && !isOwner) {
+      return next(setError(404, 'Camper not found 🔍'))
+    }
 
     return res.status(200).json(camper)
   } catch (error) {
@@ -282,7 +320,8 @@ const updateCamper = async (req, res, next) => {
       location,
       province,
       coordinates,
-      available
+      status,
+      rejectionReason
     } = req.body
 
     if (title) camperToUpdate.title = title.trim()
@@ -297,7 +336,6 @@ const updateCamper = async (req, res, next) => {
     if (weeklyDiscount !== undefined)
       camperToUpdate.weeklyDiscount = Number(weeklyDiscount)
     if (capacity !== undefined) camperToUpdate.capacity = Number(capacity)
-    if (available !== undefined) camperToUpdate.available = Boolean(available)
     if (location) {
       let resolvedLocation
       try {
@@ -339,6 +377,28 @@ const updateCamper = async (req, res, next) => {
         )
 
       camperToUpdate.images = [...camperToUpdate.images, ...newImages]
+    }
+
+    const normalizedStatus = typeof status === 'string' ? status.trim() : status
+    if (normalizedStatus !== undefined && normalizedStatus !== '') {
+      if (req.user?.role !== 'admin') {
+        return next(
+          setError(
+            403,
+            'Only admins can change camper status using this form. Use PATCH /:id/status for owner transitions.'
+          )
+        )
+      }
+
+      if (!ADMIN_ALLOWED_STATUSES.includes(normalizedStatus)) {
+        return next(setError(400, 'Invalid camper status.'))
+      }
+
+      camperToUpdate.status = normalizedStatus
+      camperToUpdate.reviewedBy = req.user._id
+      camperToUpdate.reviewedAt = new Date()
+      camperToUpdate.rejectionReason =
+        status === 'rejected' ? (rejectionReason || '').trim() : ''
     }
 
     const updatedCamper = await camperToUpdate.save()
@@ -383,11 +443,63 @@ const deleteCamperImage = async (req, res, next) => {
   }
 }
 
+const moderateCamper = async (req, res, next) => {
+  try {
+    const camper = req.camper || (await Camper.findById(req.params.id))
+    if (!camper) return next(setError(404, 'Camper not found 🔍'))
+
+    const { status, rejectionReason = '' } = req.body
+    const isAdmin = req.user?.role === 'admin'
+
+    if (isAdmin) {
+      if (!ADMIN_ALLOWED_STATUSES.includes(status)) {
+        return next(setError(400, 'Invalid camper status.'))
+      }
+
+      camper.status = status
+      camper.reviewedBy = req.user._id
+      camper.reviewedAt = new Date()
+      camper.rejectionReason =
+        status === 'rejected' ? rejectionReason.trim() : ''
+    } else {
+      if (['pending', 'rejected'].includes(camper.status)) {
+        return next(
+          setError(
+            403,
+            'Cannot change status while camper is pending or rejected.'
+          )
+        )
+      }
+
+      if (!OWNER_ALLOWED_STATUSES.includes(status)) {
+        return next(
+          setError(
+            403,
+            'Owners can only set approved, workshop, or discontinued.'
+          )
+        )
+      }
+
+      camper.status = status
+    }
+
+    await camper.save()
+
+    return res.status(200).json({
+      message: `Camper status updated to ${status}.`,
+      camper
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
 module.exports = {
   createCamper,
   getCampers,
   getCamper,
   deleteCamper,
   updateCamper,
-  deleteCamperImage
+  deleteCamperImage,
+  moderateCamper
 }
