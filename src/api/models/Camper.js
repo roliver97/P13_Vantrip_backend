@@ -21,7 +21,16 @@ const camperSchema = new mongoose.Schema(
         seasonalPricePerDay: { type: Number } // e.g.: 130€ instead of 95€
       }
     ],
-    capacity: { type: Number, required: true, min: 1 },
+    capacity: {
+      type: Number,
+      required: true,
+      min: [1, 'Capacity must be at least 1 person.'],
+      max: [10, 'Capacity cannot exceed 10 people.'],
+      validate: {
+        validator: Number.isInteger,
+        message: 'Capacity must be an integer.'
+      }
+    },
     description: { type: String, required: true, trim: true },
     images: {
       type: [String],

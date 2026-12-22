@@ -4,6 +4,7 @@ const setError = require('../../utils/setError')
 const Booking = require('../models/Booking')
 const { deleteFile } = require('../../utils/deleteFile')
 const { resolveLocationFields } = require('../../utils/resolveLocationFields')
+const { validateCamperCapacity } = require('../../utils/validateCamperCapacity')
 
 const OWNER_ALLOWED_STATUSES = ['pending', 'workshop', 'discontinued']
 const ADMIN_ALLOWED_STATUSES = [
@@ -73,15 +74,10 @@ const createCamper = async (req, res, next) => {
       )
     }
 
-    const parsedCapacity = Number(capacity)
-    if (
-      capacity === undefined ||
-      capacity === '' ||
-      Number.isNaN(parsedCapacity) ||
-      parsedCapacity <= 0
-    ) {
+    const parsedCapacity = validateCamperCapacity(capacity)
+    if (parsedCapacity === null) {
       return next(
-        setError(400, 'capacity must be a valid number greater than 0.')
+        setError(400, 'capacity must be an integer between 1 and 10.')
       )
     }
 
@@ -233,10 +229,9 @@ const getCampers = async (req, res, next) => {
       andConditions.length > 0 ? { $and: andConditions } : {} // $nin === "not in"
     // Since the booking schema defines `camper` with the type `mongoose.Schema.Types.ObjectId`, `booking.camper` will return the ID directly, not the entire camper object. It would be different if we used `.populate` within the schema, but that is not the case here.
 
-    const campers = await Camper.find(queryConditions).populate(
-      'owner',
-      'firstName lastName username avatar'
-    ) // if queryConditions is {}, it will return all of them
+    const campers = await Camper.find(queryConditions)
+      .populate('owner', 'firstName lastName username avatar')
+      .sort({ createdAt: -1 }) // if queryConditions is {}, it will return all of them
     return res.status(200).json({
       message: '✅ The search for campers was successful',
       searchItems: campers.length,
@@ -335,7 +330,15 @@ const updateCamper = async (req, res, next) => {
       camperToUpdate.cleaningFee = Number(cleaningFee)
     if (weeklyDiscount !== undefined)
       camperToUpdate.weeklyDiscount = Number(weeklyDiscount)
-    if (capacity !== undefined) camperToUpdate.capacity = Number(capacity)
+    if (capacity !== undefined) {
+      const parsedCapacity = validateCamperCapacity(capacity)
+      if (parsedCapacity === null) {
+        return next(
+          setError(400, 'capacity must be an integer between 1 and 10.')
+        )
+      }
+      camperToUpdate.capacity = parsedCapacity
+    }
     if (location) {
       let resolvedLocation
       try {

@@ -57,7 +57,10 @@ const getUser = async (req, res, next) => {
           select: 'avatar firstName lastName username'
         }
       })
-      .populate('postedCampers')
+      .populate({
+        path: 'postedCampers',
+        options: { sort: { createdAt: -1 } }
+      })
 
     if (!user) {
       return next(setError(404, 'User not found 🔍'))
