@@ -107,6 +107,22 @@ const getBooking = async (req, res, next) => {
   }
 }
 
+const getMyBookings = async (req, res, next) => {
+  try {
+    const userId = req.user._id
+    const bookings = await Booking.find({ user: userId })
+      .populate('camper')
+      .sort({ createdAt: -1 })
+
+    return res.status(200).json({
+      message: '✅ The search for your bookings was successful',
+      bookings
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
 const cancelBooking = async (req, res, next) => {
   try {
     const { id } = req.params
@@ -154,6 +170,7 @@ module.exports = {
   createBooking,
   getBooking,
   getBookings,
+  getMyBookings,
   cancelBooking,
   getCamperUnavailableDates
 }

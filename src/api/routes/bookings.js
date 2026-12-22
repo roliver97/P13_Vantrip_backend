@@ -8,7 +8,8 @@ const {
   getBooking,
   getBookings,
   cancelBooking,
-  getCamperUnavailableDates
+  getCamperUnavailableDates,
+  getMyBookings
 } = require('../controllers/bookings')
 
 const bookingsRouter = require('express').Router()
@@ -17,6 +18,7 @@ require('../models/Booking')
 //STATIC ROUTES
 bookingsRouter.post('/', createBooking)
 bookingsRouter.get('/', [isAuth, isAdmin], getBookings)
+bookingsRouter.get('/me', [isAuth], getMyBookings)
 
 //PREFIXED ROUTES
 bookingsRouter.get('/camper/:camperId/availability', getCamperUnavailableDates)
