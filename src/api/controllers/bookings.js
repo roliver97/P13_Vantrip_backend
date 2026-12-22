@@ -5,6 +5,11 @@ const Camper = require('../models/Camper')
 const createBooking = async (req, res, next) => {
   try {
     const { camperId, name, email, phone, startDate, endDate } = req.body
+    const userId = req.user?._id
+
+    if (!userId) {
+      return next(setError(401, 'Authentication required'))
+    }
 
     const camper = await Camper.findById(camperId)
     if (!camper) {
@@ -62,6 +67,7 @@ const createBooking = async (req, res, next) => {
       baseStayPrice - discountAmount + (camper.cleaningFee ?? 0)
 
     const newBooking = new Booking({
+      user: req.user._id,
       camper: camperId,
       name,
       email,
@@ -124,11 +130,18 @@ const getMyBookings = async (req, res, next) => {
 }
 
 const cancelBooking = async (req, res, next) => {
+  const { id } = req.params
   try {
-    const { id } = req.params
     const booking = await Booking.findById(id)
     if (!booking) {
       return next(setError(404, 'Booking not found 🔍'))
+    }
+
+    const isOwner = booking.user?.toString() === req.user._id.toString()
+    const isAdmin = req.user.role === 'admin'
+
+    if (!isOwner && !isAdmin) {
+      return next(setError(403, 'You cannot cancel this booking🙅🏼‍♂️'))
     }
 
     booking.status = 'cancelled'

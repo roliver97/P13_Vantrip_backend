@@ -16,7 +16,7 @@ const bookingsRouter = require('express').Router()
 require('../models/Booking')
 
 //STATIC ROUTES
-bookingsRouter.post('/', createBooking)
+bookingsRouter.post('/', [isAuth], createBooking)
 bookingsRouter.get('/', [isAuth, isAdmin], getBookings)
 bookingsRouter.get('/me', [isAuth], getMyBookings)
 
