@@ -9,7 +9,8 @@ const {
   getBookings,
   cancelBooking,
   getCamperUnavailableDates,
-  getMyBookings
+  getMyBookings,
+  moderateBooking
 } = require('../controllers/bookings')
 
 const bookingsRouter = require('express').Router()
@@ -26,5 +27,6 @@ bookingsRouter.get('/camper/:camperId/availability', getCamperUnavailableDates)
 //DYNAMIC ROUTES
 bookingsRouter.get('/:id', [isAuth, isBookingOwnerOrAdmin], getBooking)
 bookingsRouter.patch('/:id', [isAuth, isBookingOwnerOrAdmin], cancelBooking)
+bookingsRouter.patch('/:id/status', [isAuth, isAdmin], moderateBooking)
 
 module.exports = bookingsRouter

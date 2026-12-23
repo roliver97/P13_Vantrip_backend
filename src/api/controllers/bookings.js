@@ -30,7 +30,7 @@ const createBooking = async (req, res, next) => {
     // Checking existing reservations
     const conflictingBooking = await Booking.findOne({
       camper: camperId,
-      status: { $ne: 'cancelled' },
+      status: { $nin: ['cancelled', 'rejected'] },
       startDate: { $lte: end }, // $lt === less or equal than
       endDate: { $gte: start } // $gt === greater or equal than
     })
@@ -75,7 +75,8 @@ const createBooking = async (req, res, next) => {
       startDate,
       endDate,
       totalPrice,
-      status: 'pending'
+      status: 'pending',
+      rejectionReason: ''
     })
 
     await newBooking.save()
@@ -91,6 +92,15 @@ const createBooking = async (req, res, next) => {
 const getBookings = async (req, res, next) => {
   try {
     const bookings = await Booking.find()
+      .populate({
+        path: 'camper',
+        populate: {
+          path: 'owner',
+          select: 'firstName lastName username email avatar'
+        }
+      })
+      .populate('user', 'firstName lastName username email')
+      .sort({ createdAt: -1 })
     return res.status(200).json({
       message: '✅ The search for bookings was successful',
       bookings
@@ -103,7 +113,15 @@ const getBookings = async (req, res, next) => {
 const getBooking = async (req, res, next) => {
   try {
     const { id } = req.params
-    const booking = await Booking.findById(id).populate('camper')
+    const booking = await Booking.findById(id)
+      .populate({
+        path: 'camper',
+        populate: {
+          path: 'owner',
+          select: 'firstName lastName username email avatar'
+        }
+      })
+      .populate('user', 'firstName lastName username email')
 
     if (!booking) return next(setError(404, 'Booking not found 🔍'))
 
@@ -117,7 +135,13 @@ const getMyBookings = async (req, res, next) => {
   try {
     const userId = req.user._id
     const bookings = await Booking.find({ user: userId })
-      .populate('camper')
+      .populate({
+        path: 'camper',
+        populate: {
+          path: 'owner',
+          select: 'firstName lastName username email avatar'
+        }
+      })
       .sort({ createdAt: -1 })
 
     return res.status(200).json({
@@ -145,6 +169,7 @@ const cancelBooking = async (req, res, next) => {
     }
 
     booking.status = 'cancelled'
+    booking.rejectionReason = ''
     await booking.save()
 
     return res.status(200).json({
@@ -167,12 +192,48 @@ const getCamperUnavailableDates = async (req, res, next) => {
 
     const bookings = await Booking.find({
       camper: camperId,
-      status: { $ne: 'cancelled' }
+      status: { $nin: ['cancelled', 'rejected'] }
     }).select('startDate endDate -_id')
 
     return res.status(200).json({
       message: '✅ Unavailable dates retrieved successfully',
       unavailableDates: bookings
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+const moderateBooking = async (req, res, next) => {
+  const BOOKING_ALLOWED_STATUSES = [
+    'pending',
+    'confirmed',
+    'cancelled',
+    'rejected'
+  ]
+
+  try {
+    if (req.user?.role !== 'admin') {
+      return next(setError(403, 'Only admins can moderate bookings 🙅🏼‍♂️'))
+    }
+
+    const booking = await Booking.findById(req.params.id).populate('camper')
+    if (!booking) return next(setError(404, 'Booking not found 🔍'))
+
+    const { status, rejectionReason = '' } = req.body
+    if (!BOOKING_ALLOWED_STATUSES.includes(status)) {
+      return next(setError(400, 'Invalid booking status.'))
+    }
+
+    booking.status = status
+    booking.rejectionReason =
+      status === 'rejected' ? String(rejectionReason).trim() : ''
+
+    await booking.save()
+
+    return res.status(200).json({
+      message: `Booking status updated to ${status}.`,
+      booking
     })
   } catch (error) {
     return next(error)
@@ -185,5 +246,6 @@ module.exports = {
   getBookings,
   getMyBookings,
   cancelBooking,
-  getCamperUnavailableDates
+  getCamperUnavailableDates,
+  moderateBooking
 }

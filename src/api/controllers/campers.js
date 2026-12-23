@@ -217,6 +217,7 @@ const getCampers = async (req, res, next) => {
 
     if (startDate && endDate) {
       const conflictingBookings = await Booking.find({
+        status: { $nin: ['cancelled', 'rejected'] },
         startDate: { $lte: new Date(endDate) },
         endDate: { $gte: new Date(startDate) }
       }).select('camper')
