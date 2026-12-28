@@ -49,16 +49,14 @@ const getUser = async (req, res, next) => {
   const { id } = req.params
 
   try {
+    const canSeeAll =
+      req.user?.role === 'admin' || req.user?._id.toString() === id
+
     const user = await User.findById(id)
-      .populate({
-        path: 'favorites',
-        populate: {
-          path: 'owner',
-          select: 'avatar firstName lastName username'
-        }
-      })
+      .select(canSeeAll ? '' : '-favorites')
       .populate({
         path: 'postedCampers',
+        match: canSeeAll ? {} : { status: 'approved' },
         options: { sort: { createdAt: -1 } }
       })
 

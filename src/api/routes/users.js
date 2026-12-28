@@ -12,7 +12,12 @@ const {
   changeRole,
   toggleFavorites
 } = require('../controllers/users')
-const { isAuth, isAdmin, isSelfOrAdmin } = require('../../middlewares/auth')
+const {
+  isAuth,
+  isAdmin,
+  isSelfOrAdmin,
+  optionalAuth
+} = require('../../middlewares/auth')
 
 //STATIC ROUTES
 usersRouter.post('/register', uploadFile.single('avatar'), register) //? `.single('avatar')` tells Multer to accept exactly one file from the 'avatar' field in multipart/form-data and exposes it as `req.file`.
@@ -25,7 +30,7 @@ usersRouter.patch('/password', [isAuth], updatePassword)
 usersRouter.patch('/favorites/:camperId', [isAuth], toggleFavorites)
 
 //DYNAMIC ROUTES
-usersRouter.get('/:id', getUser)
+usersRouter.get('/:id', optionalAuth, getUser)
 usersRouter.delete('/:id', [isAuth, isSelfOrAdmin], deleteUser)
 usersRouter.put(
   '/:id',
